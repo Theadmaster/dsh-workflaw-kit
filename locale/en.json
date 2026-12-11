@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Workflow kit",
+    "description": "Adds a live Workflow panel to the right sidebar and a compact status bar above the composer for skill-bound workflows. The agent starts a run with workflow_start, advances with workflow_complete, asks fixed-option questions through workflow_gate, and reorients with workflow_status. State is replayable from the Session log. Writes structured JSONL events to ~/.dsh/workflow-events.jsonl by default. Advisory by default; gates are root-Session only; no parallel nodes or OTLP export yet."
+  }
+}

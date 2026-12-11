@@ -1,0 +1,16 @@
+# Workflow kit bundle: one Host row plus one Client half.
+- insert:
+    - id: workflow-kit
+      name: '@local/dsh-workflow-kit'
+      config:
+        locale: zh
+        enforcement: advisory
+        definitions:
+          roots:
+            - .dsh/workflows
+            - .agents/workflows
+        telemetry:
+          enabled: true
+          path: '~/.dsh/workflow-events.jsonl'
+          attributes:
+            component: dsh-workflow-kit

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "工作流套件",
+    "description": "在右侧栏提供实时工作流面板，并在输入框上方显示紧凑状态条。agent 用 workflow_start 启动运行、workflow_complete 推进节点、workflow_gate 发起固定选项确认、workflow_status 在压缩后重新定位。状态可从 Session 日志重放。默认把结构化 JSONL 事件写到 ~/.dsh/workflow-events.jsonl。默认 advisory 模式；gate 仅限根会话；暂不支持并行节点和 OTLP 导出。"
+  }
+}
