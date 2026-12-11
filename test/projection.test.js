@@ -173,3 +173,34 @@ test('successful progression clears a previous protocol error', () => {
   assert.equal(state.lastError, null)
   assert.equal(viewOfState(state).error, null)
 })
+
+test('folds a rerun into a reset run and keeps upstream results', () => {
+  seq = 0
+  let state = emptyState()
+  state = projectionDefinition.apply(state, call('c1', 'skill', { name: 'invoice-approval' }))
+  state = projectionDefinition.apply(state, result('c1'))
+  state = projectionDefinition.apply(state, call('c2', 'workflow_start', {}))
+  state = projectionDefinition.apply(state, result('c2', wf({ kind: 'start', runId: 's:c2', definition: DEF })))
+
+  state = projectionDefinition.apply(state, call('c3', 'workflow_complete', {}))
+  state = projectionDefinition.apply(state, result('c3', wf({ kind: 'complete', runId: 's:c2', nodeId: 'extract', nextNodeId: 'validate', outcome: 'ok', runStatus: 'running' })))
+  state = projectionDefinition.apply(state, call('c4', 'workflow_complete', {}))
+  state = projectionDefinition.apply(state, result('c4', wf({ kind: 'complete', runId: 's:c2', nodeId: 'validate', nextNodeId: 'approve', outcome: 'ok', runStatus: 'waiting-gate' })))
+  state = projectionDefinition.apply(state, call('c5', 'workflow_gate', {}))
+  state = projectionDefinition.apply(state, result('c5', wf({ kind: 'gate', runId: 's:c2', optionId: 'approve' })))
+  state = projectionDefinition.apply(state, call('c6', 'workflow_complete', {}))
+  state = projectionDefinition.apply(state, result('c6', wf({ kind: 'complete', runId: 's:c2', nodeId: 'pay', nextNodeId: 'done', outcome: 'ok', runStatus: 'completed' })))
+  assert.equal(viewOfState(state).status, 'completed')
+
+  state = projectionDefinition.apply(state, call('c7', 'workflow_rerun', { fromNodeId: 'validate' }))
+  state = projectionDefinition.apply(state, result('c7', wf({ kind: 'rerun', runId: 's:c2', fromNodeId: 'validate', runStatus: 'running' })))
+
+  const view = viewOfState(state)
+  assert.equal(view.status, 'running')
+  assert.equal(view.currentNode.id, 'validate')
+  assert.equal(view.nodes.find(node => node.id === 'extract').status, 'ok')
+  assert.equal(view.nodes.find(node => node.id === 'pay').status, 'pending')
+  assert.equal(view.nodes.find(node => node.id === 'done').status, 'pending')
+  assert.equal(view.nodes.find(node => node.id === 'validate').reruns, 1)
+  assert.equal(view.stats.runs, 1, 'the finished run stays in history')
+})

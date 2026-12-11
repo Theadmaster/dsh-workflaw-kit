@@ -4,7 +4,7 @@ import { promises as fs } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { compileDefinition } from '../lib/compiler.js'
-import { answerGate, completeNode, createRun, emptyState, viewOfState } from '../lib/machine.js'
+import { answerGate, completeNode, createRun, emptyState, rerunFrom, viewOfState } from '../lib/machine.js'
 import { createTelemetry, diffEvents } from '../lib/telemetry.js'
 
 const DEF = compileDefinition({
@@ -126,4 +126,18 @@ test('untaken branches emit node.skipped, not node.completed', () => {
   const events = diffEvents(viewOfState({ ...emptyState(), run: started }), viewOfState({ ...emptyState(), run: finished }))
   assert.deepEqual(events.map(event => event.type), ['node.completed', 'node.completed', 'node.skipped', 'run.completed'])
   assert.equal(events.find(event => event.type === 'node.skipped').node.id, 'alt')
+})
+
+test('a re-run is reported as node.rerun before the node is entered again', () => {
+  let run = createRun(DEF, { runId: 'r', at: 1000 })
+  run = completeNode(run, DEF, { output: {}, at: 1100 })
+  run = answerGate(run, DEF, { optionId: 'approve', at: 1200 })
+  run = completeNode(run, DEF, { output: {}, at: 1300 })
+  const finished = viewOfState({ ...emptyState(), run })
+  const rerun = viewOfState({ ...emptyState(), run: rerunFrom(run, DEF, 'pay', 2000) })
+
+  const events = diffEvents(finished, rerun)
+  assert.deepEqual(events.map(event => event.type), ['node.rerun', 'node.entered'])
+  assert.equal(events[0].node.id, 'pay')
+  assert.equal(events[0].node.reruns, 1)
 })

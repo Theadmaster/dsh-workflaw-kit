@@ -62,6 +62,7 @@ test('applies with a minimal Host context', async () => {
   assert.deepEqual(registrations.map(entry => entry.definition.name).sort(), [
     'workflow_complete',
     'workflow_gate',
+    'workflow_rerun',
     'workflow_start',
     'workflow_status',
   ])

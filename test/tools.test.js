@@ -138,3 +138,24 @@ test('strict guard narrows tools at the current node', async () => {
   assert.match(strict.guard({ agent, name: 'bash' }), /only allows: read/)
   assert.equal(tools.guard({ agent, name: 'bash' }), undefined)
 })
+
+test('workflow_rerun resets the target and downstream and renders its contract', async () => {
+  let run = createRun(DEF, { runId: 'r', at: 1000 })
+  run = completeNode(run, DEF, { output: { invoiceNo: 'INV-1' }, at: 1100 })
+  const state = { ...emptyState(), run, loadedSkills: ['invoice-approval'] }
+  const tools = makeTools(state)
+  const rerun = tool(tools, 'workflow_rerun')
+
+  const value = await rerun.execute({ fromNodeId: 'approve' }, exec)
+  assert.equal(value.fromNodeId, 'approve')
+  assert.equal(value.resetCount, 3, 'approve, pay and done reset')
+  assert.equal(value.question, 'Approve?')
+  assert.equal(value.runStatus, 'waiting-gate')
+  const text = rerun.output.render({}, value)[0].text
+  assert.match(text, /Re-running from \*\*Approve\*\*/)
+
+  const whole = await rerun.execute({}, exec)
+  assert.equal(whole.fromNodeId, 'extract')
+  assert.equal(whole.resetCount, 4)
+  assert.equal(whole.runStatus, 'running')
+})

@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { compileDefinition } from '../lib/compiler.js'
 import { buildEdges, describeWhen, layoutGraph } from '../lib/graph.js'
-import { applyComplete, completeNode, createRun, emptyState, statsOf, summarizeRun, viewOfState } from '../lib/machine.js'
+import { applyComplete, completeNode, createRun, emptyState, rerunFrom, statsOf, summarizeRun, viewOfState } from '../lib/machine.js'
 
 const BRANCHY = compileDefinition({
   id: 'branchy',
@@ -178,4 +178,25 @@ test('a completed node keeps a capped output for the detail card', () => {
   const intake = view.nodes.find(node => node.id === 'intake')
   assert.match(intake.output.text, /INV-1/)
   assert.equal(intake.output.truncated, false)
+})
+
+test('re-running from a node resets it and everything downstream only', () => {
+  let run = createRun(BRANCHY, { runId: 'r', at: 1000 })
+  run = completeNode(run, BRANCHY, { output: {}, at: 1100 })
+  run = completeNode(run, BRANCHY, { output: { risk: 'high' }, at: 1200 })
+  run = completeNode(run, BRANCHY, { output: {}, at: 1300 })
+  run = completeNode(run, BRANCHY, { output: { channel: 'wire' }, at: 1400 })
+  assert.equal(run.status, 'completed')
+
+  const rerun = rerunFrom(run, BRANCHY, 'route', 2000)
+  assert.equal(rerun.currentNode, 'route')
+  assert.equal(rerun.status, 'running')
+  assert.equal(rerun.nodes.intake.status, 'ok', 'upstream stays done')
+  assert.equal(rerun.nodes.route.status, 'running')
+  assert.equal(rerun.nodes.route.reruns, 1)
+  for (const id of ['review', 'auto', 'pay', 'done']) {
+    assert.equal(rerun.nodes[id].status, 'pending', `${id} was reset`)
+  }
+  assert.deepEqual(rerun.trace.map(step => step.to), ['intake', 'route'])
+  assert.equal(rerun.startedAt, 1000, 'a partial re-run keeps the run start')
 })

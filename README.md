@@ -160,6 +160,22 @@ what the JSONL telemetry (`~/.dsh/workflow-events.jsonl`) holds; surfacing them
 in the panel needs a Host-to-Client data path, which this plugin does not have
 yet.
 
+## Re-running a workflow
+
+`workflow_rerun` is a tool the agent calls when the user asks to re-run. It takes
+an optional `fromNodeId`:
+
+- **Whole workflow** — omit the node (or pass the entry node). Every node resets,
+  the run clock restarts, and the entry node is entered again.
+- **From one node** — that node and every node reachable from it are reset;
+  everything upstream keeps its output and decision. The target node is entered
+  again, so a gate target waits for a fresh decision.
+
+The reset is recorded as `dshWorkflow.kind: "rerun"` in the tool result, so the
+projection folds it exactly like any other step: the panel updates in the same
+render as the agent's call, resets the downstream nodes to pending, truncates
+the walked path at the re-run point, and marks the node with `↻N`.
+
 ## Fixed-option gates
 
 `workflow_gate` asks through the Harness `userQuestions` service and passes only the definition's question and options. The answer is recorded as a durable gate decision and the next node is entered. Gates are root-Session only: the Harness rejects user questions from subagent callers. The panel is read-only for gates; answer in the confirmation card in the conversation, so there is one authority path.
@@ -192,7 +208,7 @@ The plugin appends JSONL records to `~/.dsh/workflow-events.jsonl` by default. O
 }
 ```
 
-Event types: `run.started`, `node.entered`, `node.completed`, `node.skipped`, `gate.asked`, `gate.answered`, `run.completed`, `run.rejected`, `run.failed`, `run.aborted`, and `protocol.violation`. `eventId` is derived from the run, Session event seq, event type, node, and decision, so a backend can deduplicate a replay. The sink is bounded and asynchronous; it never blocks a tool call.
+Event types: `run.started`, `node.entered`, `node.completed`, `node.skipped`, `node.rerun`, `gate.asked`, `gate.answered`, `run.completed`, `run.rejected`, `run.failed`, `run.aborted`, and `protocol.violation`. `eventId` is derived from the run, Session event seq, event type, node, and decision, so a backend can deduplicate a replay. The sink is bounded and asynchronous; it never blocks a tool call.
 
 Langfuse/OTLP is intentionally not wired in this version. The JSONL stream is the stable seam a future exporter can consume.
 

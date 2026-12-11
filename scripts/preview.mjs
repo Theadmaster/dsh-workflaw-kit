@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url'
 import vm from 'node:vm'
 import { parse } from 'yaml'
 import { compileDefinition } from '../lib/compiler.js'
-import { answerGate, applyComplete, completeNode, createRun, emptyState, summarizeRun, viewOfState } from '../lib/machine.js'
+import { answerGate, applyComplete, completeNode, createRun, emptyState, rerunFrom, summarizeRun, viewOfState } from '../lib/machine.js'
 
 const here = fileURLToPath(new URL('.', import.meta.url))
 const statePresets = []
@@ -93,6 +93,8 @@ const ZH = {
   'detail.decision': '决策',
   'detail.visits': '访问次数',
   'detail.instructions': '节点说明',
+  'detail.reruns': '重跑次数',
+  'detail.rerunHint': '可在对话中要求从此节点重跑',
   'detail.started': '开始',
   'detail.duration': '耗时',
   'detail.output': '输出',
@@ -205,14 +207,10 @@ function gateView() {
   return viewOfState({ ...emptyState(), run: walkInvoice(HIGH, 'high', null), history })
 }
 
-/** Extract settled, normalize currently running: the live node effect. */
-function runningView() {
-  let run = createRun(definition, { runId: 'session:running', at: at() })
-  run = applyComplete(run, definition, {
-    nextNodeId: 'normalize',
-    output: { text: JSON.stringify(HIGH), truncated: false },
-    at: at(),
-  })
+/** Finished run, then re-run from validate: upstream kept, downstream reset. */
+function rerunView() {
+  const done = walkInvoice(HIGH, 'high', 'approve', 'session:rerun')
+  const run = rerunFrom(done, definition, 'validate', at())
   return viewOfState({ ...emptyState(), run })
 }
 
@@ -289,12 +287,12 @@ statePresets.push(
   null, null, '', 0,
   null, null, '', 0,
   null, null, '通道', 0,
-  null, 'extract', '', 0,
+  null, 'validate', '', 0,
 )
 const gatePanel = panel({ useProjection: () => gateView() })
 const donePanel = panel({ useProjection: () => doneView() })
 const stressPanel = panel({ useProjection: () => stressView() })
-const runningPanel = panel({ useProjection: () => runningView() })
+const rerunPanel = panel({ useProjection: () => rerunView() })
 const css = gatePanel.children[0].children[0]
 
 const page = `<!doctype html>
@@ -311,7 +309,7 @@ body{margin:0;background:#eef1f5;font-family:-apple-system,"PingFang SC","Helvet
 <div><p class="caption">高风险 → 停在主管审批 gate（分叉可见）</p><div class="frame">${serialize(gatePanel)}</div></div>
 <div><p class="caption">低风险 → 自动通过并完成（另一条分支）</p><div class="frame">${serialize(donePanel)}</div></div>
 <div><p class="caption">压力用例：4 路扇出 + 重试回边（第 2 次经过分派）</p><div class="frame" style="width:460px">${serialize(stressPanel)}</div></div>
-<div><p class="caption">节点执行中：流光边框 + 点开 extract 看执行详情与输出</p><div class="frame">${serialize(runningPanel)}</div></div>
+<div><p class="caption">从「校验发票」重跑：本节点及下游重置，上游保留</p><div class="frame">${serialize(rerunPanel)}</div></div>
 </div>
 <style>/* freeze the running sheen at a representative frame for a still image */
 .dsh-wf-gnode.is-running::before,.dsh-wf-gnode.is-waiting::before{animation-play-state:paused;animation-delay:-1.3s}</style></body></html>`
